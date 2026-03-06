@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dashboard | CVRisk</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+  <style>
+    /* ===== THEME SUPPORT (MINIMAL) ===== */
+    :root{
+      --bg:#f4f6f8;
+      --panel:#ffffff;
+      --text:#111827;
+      --muted:#6b7280;
+    }
+    [data-theme="dark"]{
+      --bg:#0f172a;
+      --panel:#111827;
+      --text:#e5e7eb;
+      --muted:#9ca3af;
+    }
+
+    body{ background:var(--bg); color:var(--text); margin:0; }
+
+    .layout { display:flex; min-height:100vh; }
+    .sidebar { width:240px; background:#0f172a; color:#fff; padding:18px; }
+    .sidebar h3 { margin-top:0; }
+    .sidebar a { display:block; color:#e5e7eb; padding:8px 10px; border-radius:8px; margin-bottom:6px; }
+    .sidebar a.active, .sidebar a:hover { background:#1e293b; }
+
+    .main { flex:1; padding:24px; background:var(--bg); }
+
+    .panel {
+      background:var(--panel);
+      border-radius:12px;
+      box-shadow:0 6px 24px rgba(0,0,0,.08);
+      padding:18px;
+      margin-bottom:16px;
+    }
+
+    .metrics { display:flex; gap:15px; flex-wrap:wrap; }
+    .metric-card {
+      flex:1; min-width:180px;
+      background:var(--panel);
+      padding:15px;
+      border-radius:10px;
+      box-shadow:0 2px 10px rgba(0,0,0,0.08);
+      text-align:center;
+    }
+
+    .info { background:rgba(0,0,0,.04); padding:12px; border-radius:6px; }
+    .muted { color:var(--muted); }
+
+    /* ===== TOP BAR ===== */
+    .topbar{
+      position:sticky; top:0; z-index:20;
+      background:#0b1220; color:#e5e7eb;
+      display:flex; align-items:center; justify-content:space-between;
+      padding:10px 16px;
+      box-shadow:0 4px 16px rgba(0,0,0,.2);
+    }
+
+    .theme-btn{
+      background:#111827;
+      color:#e5e7eb;
+      border:1px solid rgba(229,231,235,.2);
+      padding:6px 10px;
+      border-radius:50%;
+      cursor:pointer;
+      font-size:16px;
+    }
+  </style>
+</head>
+
+<body>
+
+<!-- ===== TOP BAR ===== -->
+<div class="topbar">
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div style="font-weight:700;">CVRisk</div>
+    <div style="opacity:.7;font-size:14px;">Health Intelligence</div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <button id="themeToggle" class="theme-btn">🌙</button>
+    <a href="{{ url_for('logout') }}" style="background:#ef4444;color:#fff;padding:8px 12px;border-radius:8px;text-decoration:none;">Logout</a>
+  </div>
+</div>
+
+<div class="layout">
+  <aside class="sidebar">
+    <a class="active" href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('trends') }}">Trends</a>
+    <a href="{{ url_for('analysis') }}">Analysis</a>
+    <a href="{{ url_for('history') }}">History</a>
+    <a href="{{ url_for('settings') }}">Settings</a>
+  </aside>
+
+  <main class="main">
+
+    <!-- ===== SNAPSHOT ===== -->
+    <div class="panel">
+      <h2>Health Snapshot</h2>
+      <div class="metrics">
+
+        <div class="metric-card">
+          <h4>Latest Risk Level</h4>
+          {% if latest_snapshot %}
+            <span class="risk {{ latest_snapshot.risk_class|lower }}">{{ latest_snapshot.risk_class }}</span>
+          {% else %}
+            <span class="muted">No data</span>
+          {% endif %}
+        </div>
+
+        <div class="metric-card">
+          <h4>Probability</h4>
+          {% if latest_snapshot %}
+            {{ (latest_snapshot.risk_probability * 100) | round(1) }}%
+          {% else %}
+            <span class="muted">—</span>
+          {% endif %}
+        </div>
+
+        <div class="metric-card">
+          <h4>HRV Status</h4>
+          {% if latest_snapshot and latest_snapshot.hrv.rmssd %}
+            {% set r = latest_snapshot.hrv.rmssd %}
+            <p>RMSSD: {{ r }} ms</p>
+            <p class="muted">{{ 'Low' if r < 30 else ('Normal' if r <= 50 else 'High') }}</p>
+          {% else %}
+            <p class="muted">—</p>
+          {% endif %}
+        </div>
+
+        <div class="metric-card">
+          <h4>Sleep Status</h4>
+          {% if latest_snapshot and latest_snapshot.sleep.duration %}
+            <p>{{ latest_snapshot.sleep.duration }} h, Q{{ latest_snapshot.sleep.quality }}</p>
+            <p class="muted">{{ 'Optimal' if 7 <= latest_snapshot.sleep.duration <= 8 else 'Suboptimal' }}</p>
+          {% else %}
+            <p class="muted">—</p>
+          {% endif %}
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ===== TREND STATUS (BASED ON LATEST PREDICTION) ===== -->
+    <div class="panel">
+      <h3>Trend Status</h3>
+      <div class="info">
+        {% if latest_snapshot %}
+          {% if latest_snapshot.risk_class == 'Low' %}
+            <p><strong>Status:</strong> <span class="risk low">Improving</span></p>
+            <p class="muted">Recent predictions indicate reduced cardiovascular risk.</p>
+          {% elif latest_snapshot.risk_class == 'Medium' %}
+          <p><strong>Status:</strong> <span class="risk medium">Moderate Risk</span></p>
+<p class="muted">
+Your cardiovascular risk is currently at a moderate level. 
+Maintaining healthy lifestyle habits and regular monitoring is recommended to prevent further risk progression.</p>
+             {% else %}
+            <p><strong>Status:</strong> <span class="risk high">Needs Attention</span></p>
+            <p class="muted">Elevated risk detected. Medical guidance is recommended.</p>
+          {% endif %}
+        {% else %}
+          <p class="muted">No prediction data available.</p>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- ===== CHALLENGE (UNCHANGED) ===== -->
+    <div class="panel">
+      <h3>Self-Care Challenge</h3>
+      <div class="info">
+        {% if challenge_active %}
+          <p>Duration: {{ challenge_days }} days</p>
+          <p>Logged days: {{ challenge_completed_days }} ({{ challenge_percent }}%)</p>
+          <p class="muted">{{ challenge_message }}</p>
+          <form method="POST" action="{{ url_for('set_challenge') }}">
+            <input type="hidden" name="action" value="clear">
+            <button type="submit">Clear Challenge</button>
+          </form>
+        {% else %}
+          <form method="POST" action="{{ url_for('set_challenge') }}">
+            <label>Choose duration</label>
+            <select name="challenge_days" required>
+              <option value="7">7 days</option>
+              <option value="14">14 days</option>
+              <option value="21">21 days</option>
+              <option value="30">30 days</option>
+            </select>
+            <button type="submit">Start Challenge</button>
+          </form>
+        {% endif %}
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ===== THEME TOGGLE SCRIPT (🌙 / ☀️) ===== -->
+<script>
+(function(){
+  const root=document.documentElement;
+  const key='cvrisk-theme';
+  const btn=document.getElementById('themeToggle');
+
+  const saved=localStorage.getItem(key)||'light';
+  root.setAttribute('data-theme',saved);
+  btn.textContent=saved==='dark'?'☀️':'🌙';
+
+  btn.addEventListener('click',()=>{
+    const next=root.getAttribute('data-theme')==='dark'?'light':'dark';
+    root.setAttribute('data-theme',next);
+    localStorage.setItem(key,next);
+    btn.textContent=next==='dark'?'☀️':'🌙';
+  });
+})();
+</script>
+
+</body>
+</html>
